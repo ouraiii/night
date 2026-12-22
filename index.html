@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night home</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#071a36;color:#eef4ff;
+    font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+  canvas{position:fixed;left:0;top:0;width:100%;height:100%}
+  .info{position:fixed;left:5vw;top:6vh}
+  #time{font-size:11vh;font-weight:200}
+  #date,#hijri,#weather{font-size:2.8vh;opacity:.8;margin-top:.6vh}
+  nav{position:fixed;left:0;right:0;bottom:6vh;text-align:center}
+  nav a{display:inline-block;margin:0 1vw;padding:2.2vh 2.6vw;border-radius:2vh;font-size:2.8vh;
+    color:#eef4ff;text-decoration:none;background:rgba(120,160,230,.16);
+    border:2px solid rgba(160,195,255,.2);transition:transform .2s}
+  nav a:focus,nav a:hover{outline:0;border-color:#ffe38a;transform:scale(1.1)}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="info">
+  <div id="time"></div><div id="date"></div><div id="hijri"></div><div id="weather"></div>
+</div>
+<!-- Change these links to whatever you like -->
+<nav>
+  <a href="https://www.youtube.com/tv">YouTube</a>
+  <a href="https://www.netflix.com">Netflix</a>
+  <a href="https://www.primevideo.com">Prime Video</a>
+  <a href="https://open.spotify.com">Spotify</a>
+</nav>
+<script>
+var c = document.getElementById('sky'), x = c.getContext('2d'), W, H, stars, flies, trees;
+function r(a, b) { return a + Math.random() * (b - a); }
+function setup() {
+  W = c.width = innerWidth; H = c.height = innerHeight;
+  stars = []; flies = []; trees = [];
+  var i, l;
+  for (i = 0; i < 160; i++) stars.push({x: r(0, W), y: r(0, H * .7), s: r(.5, 1.8), p: r(0, 6.3)});
+  for (i = 0; i < 28; i++) flies.push({x: r(0, W), y: r(H * .25, H * .85), p: r(0, 6.3), v: r(.3, 1)});
+  var colors = ['#153a58', '#0f2b44', '#091d2f'];
+  for (l = 0; l < 3; l++) {
+    var leaves = [], edge = [];
+    for (i = -20; i < W + 40; i += 14) {
+      var top = H * (.70 + l * .08) - Math.sin(i / W * Math.PI) * H * .08 + Math.sin(i / 90 + l * 2) * H * .025;
+      edge.push({x: i, y: top + 12});
+      for (var k = 0; k < 4; k++) leaves.push({x: i + r(-14, 14), y: top + r(-8, 45), s: r(H * .012, H * .03), p: i / 130 + l});
+    }
+    trees.push({color: colors[l], edge: edge, leaves: leaves});
+  }
+}
+function dot(px, py, s) { x.beginPath(); x.arc(px, py, s, 0, 6.283); x.fill(); }
+function draw(ms) {
+  var t = ms / 1000;
+  var g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#061630'); g.addColorStop(1, '#12396b');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+
+  x.fillStyle = '#fff';
+  stars.forEach(function (s) { x.globalAlpha = .45 + .4 * Math.sin(t * 1.5 + s.p); dot(s.x, s.y, s.s); });
+  x.globalAlpha = 1;
+
+  // crescent moon
+  var mx = W * .82, my = H * .2, m = H * .06;
+  x.fillStyle = '#f6eec2'; x.beginPath(); x.moveTo(mx, my - m);
+  x.bezierCurveTo(mx - m * 1.33, my - m, mx - m * 1.33, my + m, mx, my + m);
+  x.bezierCurveTo(mx - m * .6, my + m * .5, mx - m * .6, my - m * .5, mx, my - m);
+  x.fill();
+
+  trees.forEach(function (tr) {
+    x.fillStyle = tr.color;
+    x.beginPath(); x.moveTo(-20, H);
+    tr.edge.forEach(function (e) { x.lineTo(e.x, e.y); });
+    x.lineTo(W + 40, H); x.fill();
+    tr.leaves.forEach(function (f) { dot(f.x + Math.sin(t * .8 + f.p) * 4, f.y, f.s); });
+  });
+
+  flies.forEach(function (f) {
+    var px = f.x + Math.sin(t * f.v * .6 + f.p) * 40;
+    var py = f.y + Math.cos(t * f.v * .8 + f.p) * 26;
+    var a = .5 + .5 * Math.sin(t * 2 * f.v + f.p);
+    var glow = x.createRadialGradient(px, py, 0, px, py, 16);
+    glow.addColorStop(0, 'rgba(255,240,140,' + a + ')');
+    glow.addColorStop(1, 'rgba(255,240,140,0)');
+    x.fillStyle = glow; dot(px, py, 16);
+  });
+  requestAnimationFrame(draw);
+}
+
+function set(id, text) { document.getElementById(id).textContent = text; }
+function clock() {
+  var d = new Date();
+  set('time', d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}));
+  set('date', d.toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'long'}));
+  try { set('hijri', d.toLocaleDateString('en-GB-u-ca-islamic-umalqura', {day: 'numeric', month: 'long', year: 'numeric'})); } catch (e) {}
+}
+function weather() {
+  var q = new XMLHttpRequest();
+  q.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=24.71&longitude=46.68&current_weather=true');
+  q.onload = function () {
+    try { set('weather', 'Riyadh ' + Math.round(JSON.parse(q.responseText).current_weather.temperature) + '°C'); } catch (e) {}
+  };
+  q.send();
+}
+
+// Arrow keys move between tiles, F toggles full screen
+var tiles = document.querySelectorAll('nav a'), n = 0;
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    n = (n + (e.key === 'ArrowRight' ? 1 : tiles.length - 1)) % tiles.length;
+    tiles[n].focus();
+  }
+  if (e.key === 'f' || e.key === 'F') {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  }
+});
+
+addEventListener('resize', setup);
+setup(); clock(); weather(); tiles[0].focus();
+setInterval(clock, 1000); setInterval(weather, 900000);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
